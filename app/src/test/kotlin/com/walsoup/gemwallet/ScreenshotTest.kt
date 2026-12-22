@@ -121,7 +121,7 @@ object Sample {
         Message.Mine(2, "How much did I spend on food last month?"),
         Message.Reply(3, "You spent MAD 1,281 on food last month, across 2 entries."),
         Message.Mine(4, "Coffee 18 yesterday"),
-        Message.Proposal(5, listOf(Draft(1800, EXPENSE, "expense-coffee", null, today.minusDays(1)))),
+        Message.Change(5, "Limit Food to MAD 1,500 a month"),
     )
 }
 
@@ -153,8 +153,8 @@ class ScreenshotTest(private val theme: ThemeMode) {
     @Test fun homeEmpty() = tab("home-empty", Tab.Home) { HomeScreen(Sample.empty(theme), none, {}, {}, {}) }
     @Test fun insights() = tab("insights", Tab.Insights) { InsightsScreen(book, {}, {}) }
     @Test fun plan() = tab("plan", Tab.Plan) { PlanScreen(book, none) }
-    @Test fun assistant() = tab("assistant", Tab.Assistant) { AssistantScreen(book, Sample.chat, null, AssistantActions()) }
-    @Test fun assistantEmpty() = tab("assistant-empty", Tab.Assistant) { AssistantScreen(book, emptyList(), null, AssistantActions()) }
+    @Test fun assistant() = tab("assistant", Tab.Assistant) { AssistantScreen(book, Sample.chat, "Gem's AI service", AssistantActions()) }
+    @Test fun assistantEmpty() = tab("assistant-empty", Tab.Assistant) { AssistantScreen(book, emptyList(), "Gem's AI service", AssistantActions()) }
 
     @Test fun entry() = shoot("entry", before = {
         for (key in listOf("4", "8")) rule.onNodeWithText(key).performClick()

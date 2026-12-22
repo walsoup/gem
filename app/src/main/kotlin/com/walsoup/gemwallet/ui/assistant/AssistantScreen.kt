@@ -1,6 +1,12 @@
 package com.walsoup.gemwallet.ui.assistant
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -84,14 +90,17 @@ import com.walsoup.gemwallet.ui.theme.tabular
 /** Callbacks grouped so the screen can be drawn in tests without a view model. */
 class AssistantActions(
     val send: (String) -> Unit = {}, val stop: () -> Unit = {}, val clear: () -> Unit = {},
-    val confirm: (Message.Proposal) -> Unit = {}, val undo: (Message.Proposal) -> Unit = {}, val dismiss: (Message.Proposal) -> Unit = {},
+    val confirm: (Message.Proposal) -> Unit = {}, val undo: (Message.Proposal) -> Unit = {}, 
     val edit: (Message.Proposal, Int, (Draft) -> Draft) -> Unit = { _, _, _ -> },
+    val record: () -> Unit = {}, val finishRecording: () -> Unit = {}, val cancelRecording: () -> Unit = {},
+    val apply: (Message.Change) -> Unit = {}, val reject: (Message.Change) -> Unit = {},
 )
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AssistantScreen(
     book: Book, messages: List<Message>, reach: String?, actions: AssistantActions, modifier: Modifier = Modifier, bottomSpace: Dp = 104.dp,
+    seconds: Int? = null, canHear: Boolean = true,
 ) {
     val draft = rememberTextFieldState()
     val list = rememberLazyListState()
@@ -118,10 +127,11 @@ fun AssistantScreen(
                         is Message.Mine -> Bubble(message.text, slot)
                         is Message.Reply -> Answer(message, slot)
                         is Message.Proposal -> Proposal(message, book, actions, slot) { recategorise = message.id to it }
+                        is Message.Change -> Change(message, actions, slot)
                     }
                 }
             }
-            Composer(draft, busy, typing, bottomSpace, actions)
+            Composer(draft, busy, typing, bottomSpace, actions, reach != null, canHear, seconds)
         }
     }
 
@@ -142,39 +152,60 @@ fun AssistantScreen(
 }
 
 @Composable
-private fun Composer(draft: TextFieldState, busy: Boolean, typing: Boolean, bottomSpace: Dp, actions: AssistantActions) {
+private fun Composer(
+    draft: TextFieldState, busy: Boolean, typing: Boolean, bottomSpace: Dp, actions: AssistantActions, on: Boolean, canHear: Boolean, seconds: Int?,
+) {
+    val context = LocalContext.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) actions.record() }
     val send = {
         if (busy) actions.stop()
-        else if (draft.text.isNotBlank()) { actions.send(draft.text.toString()); draft.clearText() }
+        else if (on && draft.text.isNotBlank()) { actions.send(draft.text.toString()); draft.clearText() }
     }
     val empty by remember(draft) { derivedStateOf { draft.text.isBlank() } }
     Row(
         Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = if (typing) 8.dp else bottomSpace),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom,
     ) {
-        TextField(
-            draft, Modifier.weight(1f), placeholder = { Text("Lunch 45 and taxi 20", maxLines = 1) },
-            lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 4), shape = RoundedCornerShape(28.dp),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
-            onKeyboardAction = { send() },
-            colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
-        )
-        FilledIconButton(send, IconButtonDefaults.shapes(), Modifier.size(56.dp), enabled = busy || !empty) {
-            Sym(if (busy) R.drawable.ic_stop else R.drawable.ic_send, if (busy) "Stop" else "Send")
+        if (seconds != null) {
+            TipIconButton(R.drawable.ic_close, "Cancel recording", actions.cancelRecording)
+            Box(Modifier.weight(1f).height(56.dp), contentAlignment = Alignment.CenterStart) {
+                Text(
+                    "Recording %d:%02d of 1:30".format(seconds / 60, seconds % 60), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.titleMediumEmphasized.tabular, color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            FilledIconButton(actions.finishRecording, IconButtonDefaults.shapes(), Modifier.size(56.dp)) { Sym(R.drawable.ic_send, "Send recording") }
+        } else {
+            TextField(
+                draft, Modifier.weight(1f), enabled = on, placeholder = { Text(if (on) "Message Gem" else "The assistant is off", maxLines = 1) },
+                lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 4), shape = RoundedCornerShape(28.dp),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
+                onKeyboardAction = { send() },
+                colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent),
+            )
+            val mic = canHear && !busy && empty
+            val tap = {
+                if (!mic) send()
+                else if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) actions.record()
+                else ask.launch(Manifest.permission.RECORD_AUDIO)
+            }
+            FilledIconButton(tap, IconButtonDefaults.shapes(), Modifier.size(56.dp), enabled = busy || (on && (mic || !empty))) {
+                Sym(if (busy) R.drawable.ic_stop else if (mic) R.drawable.ic_mic else R.drawable.ic_send, if (busy) "Stop" else if (mic) "Record" else "Send")
+            }
         }
     }
 }
 
-private val examples = listOf("Coffee 18", "Got paid 9000", "Bread and milk 32 yesterday", "How much did I spend this week?", "What's my biggest expense this month?")
+private val examples = listOf("I spent 18 on coffee", "How am I doing this month?", "Where can I cut back?", "Limit food to 1500", "Help me save for a laptop")
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Welcome(book: Book, reach: String?, modifier: Modifier, onPick: (String) -> Unit) {
     Column(modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom)) {
-        Text("Say it like you'd text it", Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmallEmphasized)
+        Text("Tell me about your day", Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmallEmphasized)
         Text(
-            "Type what you spent and I'll file it, or ask about your money. " + (if (reach == null) "This all happens on your phone." else "Most of this happens on your phone.") +
-                if (reach != null) " Questions I can't work out go to $reach, along with your totals, limits, goals and latest 60 entries." else "",
+            if (reach == null) "The assistant is off. Turn on online answers in Settings."
+            else "Type or talk: I'll write down what you spent, answer questions and help you plan. What you say goes to $reach, with your totals, limits, goals and latest 120 entries.",
             style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         FlowRow(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -216,7 +247,7 @@ private fun Proposal(message: Message.Proposal, book: Book, actions: AssistantAc
             val category = book.category(draft.categoryId)
             val income = draft.type == INCOME
             SegmentedListItem(
-                onClick = { onRecategorise(i) }, enabled = !saved && !message.dismissed, shapes = ListItemDefaults.segmentedShapes(i, message.drafts.size),
+                onClick = { onRecategorise(i) }, enabled = !message.dismissed, shapes = ListItemDefaults.segmentedShapes(i, message.drafts.size),
                 colors = rowColors(),
                 verticalAlignment = Alignment.CenterVertically,
                 leadingContent = { Stone(category, 44.dp) },
@@ -233,10 +264,29 @@ private fun Proposal(message: Message.Proposal, book: Book, actions: AssistantAc
                     Text("Added", style = MaterialTheme.typography.labelLargeEmphasized, color = c.tertiary)
                     TextButton({ actions.undo(message) }, ButtonDefaults.shapes()) { Text("Undo") }
                 }
-                message.dismissed -> Text("Not added", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
                 else -> {
-                    Button({ actions.confirm(message) }, ButtonDefaults.shapes()) { Text(if (message.drafts.size == 1) "Add" else "Add all ${message.drafts.size}") }
-                    TextButton({ actions.dismiss(message) }, ButtonDefaults.shapes()) { Text("Don't add") }
+                    Text("Removed", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
+                    TextButton({ actions.confirm(message) }, ButtonDefaults.shapes()) { Text("Add back") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Change(message: Message.Change, actions: AssistantActions, modifier: Modifier) {
+    val c = MaterialTheme.colorScheme
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = c.surfaceContainerHigh) {
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(message.title, style = MaterialTheme.typography.bodyLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                when {
+                    message.done -> Text("Done", style = MaterialTheme.typography.labelLargeEmphasized, color = c.tertiary)
+                    message.dismissed -> Text("Left as it was", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
+                    else -> {
+                        Button({ actions.apply(message) }, ButtonDefaults.shapes()) { Text("Apply") }
+                        TextButton({ actions.reject(message) }, ButtonDefaults.shapes()) { Text("No") }
+                    }
                 }
             }
         }

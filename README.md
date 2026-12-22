@@ -24,15 +24,15 @@ A money tracker for Android. You write down what comes in and what goes out, and
 - **Home** shows what you can spend, this month in and out, and each category as a stone sized by what it cost you. Tap a stone to see only its entries. Swipe an entry to delete it, with undo.
 - **Insights** compares this month with the same point last month, breaks it down by category, and charts six months of money in and out.
 - **Plan** holds monthly limits, savings goals and repeating entries. Money you put towards a goal is held back from your balance.
-- **Ask** turns "lunch 45 and taxi 20 yesterday" into entries and answers questions like "how much did I spend on food last month?" on the phone itself.
+- **Ask** is an assistant you can type or talk to. Tell it about your day and it writes down what you spent; ask it how you're doing, or have it set limits, goals and repeating entries.
 - **Settings** covers light, dark, true black, high contrast and wallpaper colours, a PIN with fingerprint or face unlock, hiding amounts, your own categories, and CSV export.
 
-## Online answers
+## The assistant
 
-Questions the phone can't work out go to an AI model, along with your totals, limits, goals and latest 60 entries. You choose how:
+It needs an AI model. What you type or say goes to it, along with your totals, limits, goals and latest 120 entries. New entries are saved straight away with an Undo; anything else waits for your OK. Recordings can be up to 90 seconds. You choose how it connects:
 
-- **Included** (the default): no key needed, 15 questions a day. It goes through a small [proxy](proxy/) to Meta's Model API. It only answers the official app on a phone with a locked, unmodified system.
-- **Your own key:** an OpenAI, Gemini or Anthropic-style endpoint and model, with no limit from Gem.
+- **Included** (the default): no key needed, 15 messages a day. It goes through a small [proxy](proxy/) to Meta's Model API. It only answers the official app on a phone with a locked, unmodified system.
+- **Your own key:** an OpenAI, Gemini or Anthropic-style endpoint and model, with no limit from Gem. Voice needs an OpenAI or Gemini-style model that accepts audio.
 - **Off:** nothing leaves the phone.
 
 ## Build it
@@ -56,9 +56,9 @@ Kotlin and Jetpack Compose with Material 3 Expressive (material3 1.6, still in a
 | Folder in `app/src/main/kotlin/com/walsoup/gemwallet` | What's in it |
 | --- | --- |
 | `data` | Room database, the ledger, settings, encrypted secrets, CSV |
-| `domain` | Money formatting, monthly reports, schedules, the text parser, stone packing |
+| `domain` | Money formatting, monthly reports, schedules, stone packing |
 | `ui` | One package per screen, plus shared components and the theme |
-| `ai` | The online-answers client and the phone's attestation |
+| `ai` | The assistant's client, recording and the phone's attestation |
 | `work` | Posts repeating entries in the background |
 
 The Worker behind the included assistant is in `proxy/`. Amounts are stored as whole hundredths, never as floating point.

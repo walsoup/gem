@@ -61,13 +61,9 @@ class AppTest {
         wait(hasText("Monthly limits"))
 
         tap(hasContentDescription("Ask"))
-        wait(hasText("Say it like you'd text it"))
-        rule.onNode(hasSetTextAction()).performTextInput("taxi 20 and got paid 100")
-        tap(hasContentDescription("Send"))
-        tap(hasText("Add all 2"))
-        wait(hasText("Added"))
+        wait(hasText("Tell me about your day"))
         tap(hasContentDescription("Home"))
-        wait(hasContentDescription("MAD\u00A01,037.50"))
+        wait(hasContentDescription("MAD\u00A0957.50"))
 
         tap(hasContentDescription("Settings"))
         rule.onNode(hasText("Categories")).performScrollTo().performClick()
