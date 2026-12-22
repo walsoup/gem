@@ -5,6 +5,11 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -68,6 +73,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavKey
@@ -75,6 +81,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.walsoup.gemwallet.R
+import com.walsoup.gemwallet.data.AiMode
 import com.walsoup.gemwallet.data.EXPENSE
 import com.walsoup.gemwallet.ui.assistant.AssistantActions
 import com.walsoup.gemwallet.ui.assistant.AssistantScreen
@@ -211,11 +218,19 @@ private fun Shell(vm: GemViewModel, book: Book) {
                     val messages by chat.messages.collectAsStateWithLifecycle()
                     val hasKey by vm.secrets.hasApiKey.collectAsStateWithLifecycle()
                     val actions = remember(chat, book) {
-                        AssistantActions({ chat.send(it, book) }, chat::stop, chat::clear, { chat.confirm(it, book) }, chat::undo, chat::dismiss, chat::edit)
+                        AssistantActions(
+                            { chat.send(it, book) }, chat::stop, chat::clear, { chat.confirm(it, book) }, chat::undo,
+                            { proposal, index, change -> chat.edit(proposal, index, book, change) },
+                            { chat.record(book) }, chat::finishRecording, chat::cancelRecording, chat::apply, chat::dismiss,
+                        )
                     }
+                    val seconds by chat.seconds.collectAsStateWithLifecycle()
+                    // Leaving the page or the app turns the microphone off.
+                    LifecycleStartEffect(chat) { onStopOrDispose { chat.cancelRecording() } }
                     AssistantScreen(
                         book, messages, assistantReach(book.prefs, hasKey), actions,
                         bottomSpace = if (wide) 16.dp else 96.dp,
+                        seconds = seconds, canHear = book.prefs.aiMode != AiMode.Own || book.prefs.aiProvider.hears,
                     )
                 }
                 entry<Route.Settings>(metadata = inner) {
@@ -321,16 +336,20 @@ private fun TabItem(tab: Tab, selected: Boolean, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val container by animateColorAsState(if (selected) c.tertiary else Color.Transparent, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "tab")
     val content by animateColorAsState(if (selected) c.onTertiary else c.onSurfaceVariant, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "tab")
+    // One tween for every tab: what one pill gains the other loses, so the bar never changes width.
+    val open by animateFloatAsState(if (selected) 1f else 0f, tween(250), label = "tab")
+    val label = 76.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
     TooltipBox(TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above), { PlainTooltip { Text(tab.label) } }, rememberTooltipState()) {
         Row(
-            Modifier.height(48.dp).clip(CircleShape).background(container).selectable(selected, role = Role.Tab, onClick = onClick)
-                .semantics { contentDescription = tab.label }.padding(horizontal = 13.dp),
+            Modifier.height(48.dp).width(48.dp + label * open).clip(CircleShape).background(container).selectable(selected, role = Role.Tab, onClick = onClick)
+                .semantics { contentDescription = tab.label },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
         ) {
             Sym(if (selected) tab.filled else tab.icon, null, tint = content)
-            AnimatedVisibility(
-                selected, enter = expandHorizontally(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(), exit = shrinkHorizontally(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeOut(),
-            ) { Text(tab.label, Modifier.padding(start = 8.dp, end = 3.dp), color = content, style = MaterialTheme.typography.labelLargeEmphasized, maxLines = 1) }
+            if (open > 0f) Text(
+                tab.label, Modifier.padding(start = 8.dp).graphicsLayer { alpha = open }, color = content,
+                style = MaterialTheme.typography.labelLargeEmphasized, maxLines = 1, softWrap = false,
+            )
         }
     }
 }

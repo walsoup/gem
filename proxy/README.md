@@ -34,7 +34,7 @@ Counted per UTC day, in `wrangler.jsonc`:
 
 | Variable | Default | What it limits |
 | --- | --- | --- |
-| `DEVICE_DAILY` | 15 | Questions from one phone |
+| `DEVICE_DAILY` | 15 | Messages from one phone, typed or spoken |
 | `GLOBAL_DAILY` | 1000 | All questions, so the most you can be billed for |
 
 Leaked hardware keys do turn up before Google revokes them, so keep `GLOBAL_DAILY` at a number you can afford and set a spending limit with your provider.

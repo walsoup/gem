@@ -126,7 +126,7 @@ test("attesting again, as after a reinstall, doesn't reset the daily limit", asy
   assert.equal((await handle(ask(await enrol()), env, quota, answers)).status, 200);
   const third = await handle(ask(await enrol()), env, quota, answers);
   assert.equal(third.status, 429);
-  assert.match((await third.json()).error.message, /included questions/);
+  assert.match((await third.json()).error.message, /included messages/);
 });
 
 test("a failed upstream call costs nothing and doesn't leak its error", async () => {
@@ -142,7 +142,23 @@ test("malformed requests are refused before counting, and an unset signing key c
   const quota = counter();
   assert.equal((await handle(ask(app, { messages: [] }), env, quota)).status, 400);
   assert.equal((await handle(ask(app, { messages: [{ role: "tool", content: "a" }] }), env, quota)).status, 400);
-  assert.equal((await handle(ask(app, { messages: [{ role: "user", content: "a".repeat(40_000) }] }), env, quota)).status, 413);
+  assert.equal((await handle(ask(app, { messages: [{ role: "user", content: "a".repeat(70_000) }] }), env, quota)).status, 400);
+  assert.equal((await handle(ask(app, { messages: [{ role: "user", content: "a".repeat(4_200_000) }] }), env, quota)).status, 413);
   assert.equal((await handle(ask(app), { ...env, APP_CERT_SHA256: "" }, quota)).status, 503);
   assert.equal(quota.used.size, 0);
+});
+
+test("a recording is passed on, only as the newest message and only as audio", async () => {
+  const app = await enrol();
+  const voice = (data) => ({ role: "user", content: [{ type: "text", text: "listen" }, { type: "input_audio", input_audio: { data, format: "wav" } }] });
+  let sent;
+  const send = async (_url, init) => {
+    sent = JSON.parse(init.body);
+    return new Response("data: [DONE]\n\n");
+  };
+  assert.equal((await handle(ask(app, { messages: [voice("A".repeat(3_900_000))] }), env, counter(), send)).status, 200);
+  assert.deepEqual(sent.messages[0].content[1].input_audio.format, "wav");
+  assert.equal((await handle(ask(app, { messages: [voice("AAAA"), ...hi.messages] }), env, counter(), send)).status, 400);
+  const image = { role: "user", content: [{ type: "text", text: "x" }, { type: "image_url", image_url: { url: "https://x" } }] };
+  assert.equal((await handle(ask(app, { messages: [image] }), env, counter(), send)).status, 400);
 });

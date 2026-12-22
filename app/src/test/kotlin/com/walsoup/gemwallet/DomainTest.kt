@@ -8,13 +8,10 @@ import com.walsoup.gemwallet.data.MISC_ID
 import com.walsoup.gemwallet.data.OTHER_INCOME_ID
 import com.walsoup.gemwallet.data.Repeat
 import com.walsoup.gemwallet.data.defaultCategories
-import com.walsoup.gemwallet.domain.Answers
 import com.walsoup.gemwallet.domain.Insights
 import com.walsoup.gemwallet.domain.Money
 import com.walsoup.gemwallet.domain.Packing
-import com.walsoup.gemwallet.domain.QuickParser
 import com.walsoup.gemwallet.domain.Recurring
-import com.walsoup.gemwallet.domain.Understood
 import com.walsoup.gemwallet.ui.entry.press
 import com.walsoup.gemwallet.ui.insights.niceCeiling
 import java.time.Instant
@@ -154,79 +151,6 @@ class PackingTest {
         assertTrue(sizes[0] > sizes[1] && sizes[1] > sizes[2])
         assertEquals(sizes[2], sizes[3], .01f)
         assertEquals(sizes[3], sizes[4], .01f)
-    }
-}
-
-class QuickParserTest {
-    private val categories = defaultCategories(0)
-    private val today = LocalDate.of(2026, 12, 22) // a Tuesday
-    private val history = listOf(Entry("h", 100, EXPENSE, 0, "expense-entertainment", "Padel with Omar"))
-    private val parser = QuickParser(categories, history, today)
-    private fun drafts(text: String) = (parser.read(text) as Understood.Entries).drafts
-    private fun one(text: String) = drafts(text).single()
-
-    @Test fun simple() = one("coffee 25").run {
-        assertEquals(2500, cents); assertEquals(EXPENSE, type); assertEquals("expense-coffee", categoryId); assertNull(note); assertEquals(today, date)
-    }
-
-    @Test fun sentence() = one("I spent 45.50 dh on lunch at Snack Amine yesterday").run {
-        assertEquals(4550, cents); assertEquals("expense-food", categoryId); assertEquals("Lunch at Snack Amine", note); assertEquals(today.minusDays(1), date)
-    }
-
-    @Test fun several() {
-        val d = drafts("lunch 45 and taxi 20, netflix 65")
-        assertEquals(listOf(4500L, 2000L, 6500L), d.map { it.cents })
-        assertEquals(listOf("expense-food", "expense-transit", "expense-subscriptions"), d.map { it.categoryId })
-    }
-
-    @Test fun wordsBeforeTheAmountStayTogether() = one("Bread and milk 32 yesterday").run {
-        assertEquals(3200, cents); assertEquals("Bread and milk", note); assertEquals("expense-food", categoryId); assertEquals(today.minusDays(1), date)
-    }
-
-    @Test fun decimalCommaIsNotASeparator() = assertEquals(1250, one("coffee 12,50").cents)
-
-    @Test fun income() {
-        one("got paid 9k").run { assertEquals(900000, cents); assertEquals(INCOME, type); assertEquals("income-paycheck", categoryId) }
-        one("+200 from mom").run { assertEquals(INCOME, type); assertEquals("income-gift", categoryId); assertEquals("Mom", note) }
-        one("received 50").run { assertEquals(INCOME, type); assertEquals(OTHER_INCOME_ID, categoryId); assertNull(note) }
-    }
-
-    @Test fun dates() {
-        assertEquals(LocalDate.of(2026, 12, 21), one("taxi 20 on monday").date)
-        assertEquals(LocalDate.of(2026, 12, 15), one("taxi 20 last tuesday").date)
-        one("taxi 20 3 days ago").run { assertEquals(2000, cents); assertEquals(LocalDate.of(2026, 12, 19), date) }
-    }
-
-    @Test fun picksTheMoneyNotTheCount() = assertEquals(6000, one("2 pizzas for 60 dh").cents)
-
-    @Test fun remembersWhereYouPutThings() = assertEquals("expense-entertainment", one("padel 80").categoryId)
-
-    @Test fun unknownWordsGoToOther() = assertEquals(MISC_ID, one("zorblax 80").categoryId)
-
-    @Test fun questions() {
-        (parser.read("how much did I spend on food last month?") as Understood.Spent).run {
-            assertEquals("expense-food", category?.id); assertEquals(LocalDate.of(2026, 11, 1), span.from); assertEquals(LocalDate.of(2026, 11, 30), span.to)
-        }
-        assertEquals("this week", (parser.read("How much did I spend this week?") as Understood.Spent).span.label)
-        assertEquals("in November", (parser.read("what did i spend in november") as Understood.Spent).span.label)
-        assertTrue(parser.read("what's my balance") is Understood.Balance)
-        assertTrue(parser.read("how much do I have left?") is Understood.Balance)
-        assertTrue(parser.read("biggest expense this year?") is Understood.Biggest)
-        assertTrue(parser.read("how much did I earn this year?") is Understood.Received)
-        assertTrue(parser.read("am I over my budget?") is Understood.Budget)
-        assertTrue(parser.read("should I buy a boat?") is Understood.Unknown)
-        assertTrue(parser.read("hello") is Understood.Unknown)
-    }
-
-    @Test fun answers() {
-        val entries = listOf(
-            Entry("a", 4000, EXPENSE, at("2026-12-21"), "expense-food", "Lunch"), Entry("b", 9000, EXPENSE, at("2026-12-22"), "expense-transit"),
-        )
-        val answers = Answers(entries, categories, 100_00, 0, today, zone) { Money.format(it, "USD", locale = Locale.US) }
-        assertEquals("You spent $130 this week, across 2 entries. The most went on transit: $90.", answers.answer(parser.read("how much did I spend this week?")))
-        assertEquals("You spent $40 on food this month, in one entry.", answers.answer(parser.read("how much did I spend on food?")))
-        assertEquals("Your biggest expense today was $90 for transit.", answers.answer(parser.read("biggest expense today?")))
-        assertNull(answers.answer(Understood.Unknown))
     }
 }
 

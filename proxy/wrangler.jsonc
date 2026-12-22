@@ -11,7 +11,7 @@
     "MODEL": "muse-ember-1.1",
     // OpenAI and Meta want "max_completion_tokens"; many compatible providers want "max_tokens".
     "TOKEN_PARAM": "max_completion_tokens",
-    "MAX_TOKENS": "1000",
+    "MAX_TOKENS": "2000",
     // Muse Ember thinks at "max" unless told otherwise, and thinking counts against MAX_TOKENS.
     // Leave empty for models that don't take reasoning_effort.
     "REASONING_EFFORT": "minimal",

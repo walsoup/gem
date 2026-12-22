@@ -204,9 +204,9 @@ private fun AiSheet(prefs: Prefs, hasKey: Boolean, actions: Actions, saveKey: (S
         Choice(AiMode.entries, mode, { mode = it }, { when (it) { AiMode.Included -> "Included"; AiMode.Own -> "My key"; AiMode.Off -> "Off" } }, Modifier.fillMaxWidth())
         Text(
             when (mode) {
-                AiMode.Included -> "Questions the phone can't answer go to Gem's AI service, with your totals, limits, goals and latest 60 entries. There's a limit on questions per day."
-                AiMode.Own -> "Questions the phone can't answer go straight to your endpoint, with your totals, limits, goals and latest 60 entries. No daily limit from Gem. The key is stored encrypted on this phone."
-                AiMode.Off -> "The assistant only uses what it can work out on this phone."
+                AiMode.Included -> "What you type or say to the assistant goes to Gem's AI service, with your totals, limits, goals and latest 120 entries. There's a limit on messages per day."
+                AiMode.Own -> "What you type or say to the assistant goes straight to your endpoint, with your totals, limits, goals and latest 120 entries. No daily limit from Gem. The key is stored encrypted on this phone."
+                AiMode.Off -> "The assistant is off and nothing leaves this phone."
             },
             style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
