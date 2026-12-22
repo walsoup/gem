@@ -1,67 +1,68 @@
-# GemWallet
+<img src="docs/logo.svg" width="96" alt="">
 
-Offline-first personal finance tracker for Android. Log income and expenses, set savings goals, and review spending charts, with the ledger stored locally in a Room database and no telemetry.
+# Gem
 
-## Features
+A money tracker for Android. You write down what comes in and what goes out, and it shows you where it went. Your ledger stays on the phone: no account, no bank login, no ads.
 
-- **Local ledger**: income/expense logging grouped reverse-chronologically, with search and category filtering (`transactions`, `categories` tables).
-- **Passcode gate**: biometric unlock (fingerprint/face) or a 6-digit PIN via `PasscodeGateScreen`.
-- **Charts**: donut, bar, and line charts drawn on Compose Canvas in `CustomCharts.kt`; no chart library.
-- **Planning**: savings goals with progress (`goals` table) and toggleable weekly/monthly recurring entries (`recurring_events`).
-- **Chat entry**: type plain-English entries (for example, "Spent 12 dollars on lunch"). Parsed offline by `NlpService`, or optionally streamed to the Gemini API via `GeminiService` when you provide a key and network access.
-- **CSV export**: full ledger export through the Android share sheet (`CsvUtils`).
+**[Download the latest APK](https://github.com/walsoup/gem/releases/latest)** (Android 8.0 and up)
 
-Screens: Home, Analytics, Chat, Planning, Settings, behind Onboarding and the passcode gate. Material 3 with system dark mode and an OLED true-black option.
+<p>
+  <img src="docs/screenshots/home-light.png" width="24%" alt="Home: the balance, this month's totals, and spending as a cluster of stones">
+  <img src="docs/screenshots/entry-light.png" width="24%" alt="Adding an expense with the keypad">
+  <img src="docs/screenshots/insights-dark.png" width="24%" alt="Insights: this month against last month">
+  <img src="docs/screenshots/plan-light.png" width="24%" alt="Plan: monthly limits and savings goals">
+</p>
+<p>
+  <img src="docs/screenshots/welcome-light.png" width="24%" alt="The welcome screen">
+  <img src="docs/screenshots/home-dark.png" width="24%" alt="Home in dark mode">
+  <img src="docs/screenshots/assistant-dark.png" width="24%" alt="Ask: typing entries in plain words and asking about spending">
+  <img src="docs/screenshots/settings-light.png" width="24%" alt="Settings: theme, currency, categories and PIN lock">
+</p>
 
-## Architecture
+## What it does
 
-```mermaid
-flowchart LR
-    subgraph UI["UI — Jetpack Compose / Material 3"]
-        Home["HomeScreen — ledger"]
-        Analytics["AnalyticsScreen — CustomCharts"]
-        Chat["ChatScreen"]
-        Planning["PlanningScreen — goals, recurring"]
-        Settings["SettingsScreen"]
-        Gate["PasscodeGateScreen<br/>biometric / PIN"]
-    end
-    subgraph Data["Data — local only by default"]
-        DB[("AppDatabase — Room<br/>transactions, categories,<br/>goals, recurring_events")]
-        Prefs["SettingsManager<br/>SharedPreferences"]
-        CSV["CsvUtils — CSV export"]
-    end
-    subgraph AI["AI — optional"]
-        NLP["NlpService — offline parsing"]
-        Gemini["GeminiService — OkHttp<br/>cloud stream, needs INTERNET"]
-    end
-    Gate --> Home
-    Home --> DB
-    Analytics --> DB
-    Planning --> DB
-    Settings --> Prefs
-    Home --> CSV
-    Chat --> NLP
-    Chat -.->|optional, key required| Gemini
-    NLP --> DB
-    Gemini --> DB
+- **Home** shows what you can spend, this month in and out, and each category as a stone sized by what it cost you. Tap a stone to see only its entries. Swipe an entry to delete it, with undo.
+- **Insights** compares this month with the same point last month, breaks it down by category, and charts six months of money in and out.
+- **Plan** holds monthly limits, savings goals and repeating entries. Money you put towards a goal is held back from your balance.
+- **Ask** turns "lunch 45 and taxi 20 yesterday" into entries and answers questions like "how much did I spend on food last month?" on the phone itself.
+- **Settings** covers light, dark, true black, high contrast and wallpaper colours, a PIN with fingerprint or face unlock, hiding amounts, your own categories, and CSV export.
+
+## Online answers
+
+Questions the phone can't work out go to an AI model, along with your totals, limits, goals and latest 60 entries. You choose how:
+
+- **Included** (the default): no key needed, 15 questions a day. It goes through a small [proxy](proxy/) to Meta's Model API. It only answers the official app on a phone with a locked, unmodified system.
+- **Your own key:** an OpenAI, Gemini or Anthropic-style endpoint and model, with no limit from Gem.
+- **Off:** nothing leaves the phone.
+
+## Build it
+
+You need JDK 21 and the Android SDK with platform 37.2.
+
+```sh
+./gradlew :app:assembleDebug        # app/build/outputs/apk/debug
+./gradlew :app:testDebugUnitTest    # logic, database and a run through the whole app
+./gradlew :app:recordRoborazziDebug # screenshots of every screen, in app/build/screenshots
 ```
 
-MVVM with Kotlin Flows: screens observe Room query flows and update in real time. The only network path is the optional Gemini chat; the ledger, goals, and charts work fully offline.
+Release builds are signed with the debug key unless these are set: `GEMWALLET_KEYSTORE`, `GEMWALLET_KEYSTORE_PASSWORD`, `GEMWALLET_KEY_ALIAS`, `GEMWALLET_KEY_PASSWORD`. On GitHub Actions, add the secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`.
 
-Demo status: no screenshots yet; a capture needs an Android emulator or device (`skipped (needs-android-emulator)`). The diagram above maps the shipping screens and data flow.
+To switch on the included assistant, deploy the Worker in [`proxy/`](proxy/), then build with `-Pgemwallet.aiProxyUrl=https://...` or set `GEMWALLET_AI_PROXY_URL` (on GitHub Actions, the repository variable `AI_PROXY_URL`).
 
-## Build
+## How it's put together
 
-Needs JDK 17 or newer (JDK 21 works) and the Android SDK (compileSdk 34, minSdk 26).
+Kotlin and Jetpack Compose with Material 3 Expressive (material3 1.6, still in alpha), Navigation 3, Room and WorkManager.
 
-```bash
-git clone https://github.com/walsoup/gemwallet.git
-cd gemwallet
-./gradlew assembleDebug
-```
+| Folder in `app/src/main/kotlin/com/walsoup/gemwallet` | What's in it |
+| --- | --- |
+| `data` | Room database, the ledger, settings, encrypted secrets, CSV |
+| `domain` | Money formatting, monthly reports, schedules, the text parser, stone packing |
+| `ui` | One package per screen, plus shared components and the theme |
+| `ai` | The online-answers client and the phone's attestation |
+| `work` | Posts repeating entries in the background |
 
-The debug APK lands at `app/build/outputs/apk/debug/app-debug.apk`. On Windows, use `gradlew.bat` with `JAVA_HOME` pointed at your JDK.
+The Worker behind the included assistant is in `proxy/`. Amounts are stored as whole hundredths, never as floating point.
 
-## License
+## Licence
 
-MIT. See [LICENSE](LICENSE).
+[MIT](LICENSE). The typeface is Google Sans Flex under the [SIL Open Font License](app/src/main/res/raw/google_sans_flex_ofl.txt). Icons are Material Symbols, Apache 2.0.

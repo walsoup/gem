@@ -1,0 +1,22 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <shortcut
+      android:enabled="true"
+      android:icon="@drawable/shortcut_out"
+      android:shortcutId="spend"
+      android:shortcutLongLabel="@string/shortcut_spend_long"
+      android:shortcutShortLabel="@string/shortcut_spend">
+    <intent
+        android:action="android.intent.action.VIEW"
+        android:data="gemwallet://add/expense" />
+  </shortcut>
+  <shortcut
+      android:enabled="true"
+      android:icon="@drawable/shortcut_in"
+      android:shortcutId="receive"
+      android:shortcutLongLabel="@string/shortcut_receive_long"
+      android:shortcutShortLabel="@string/shortcut_receive">
+    <intent
+        android:action="android.intent.action.VIEW"
+        android:data="gemwallet://add/income" />
+  </shortcut>
+</shortcuts>
