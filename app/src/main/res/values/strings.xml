@@ -1,4 +1,7 @@
 <resources>
-  <string name="app_name">GemWallet</string>
-  <string name="expo_splash_screen_resize_mode" translatable="false">contain</string>
+  <string name="app_name" translatable="false">Gem</string>
+  <string name="shortcut_spend">Spent</string>
+  <string name="shortcut_spend_long">Add money out</string>
+  <string name="shortcut_receive">Received</string>
+  <string name="shortcut_receive_long">Add money in</string>
 </resources>

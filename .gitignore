@@ -21,3 +21,7 @@ local.properties
 .env
 .gemini/
 gha-creds-*.json
+# Worker
+proxy/node_modules/
+proxy/.wrangler/
+.dev.vars

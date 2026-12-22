@@ -1,0 +1,27 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "gemwallet-ai",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  // UPSTREAM_KEY is a secret: npx wrangler secret put UPSTREAM_KEY
+  "vars": {
+    // Any OpenAI-compatible base URL.
+    "UPSTREAM_URL": "https://api.meta.ai/v1",
+    "MODEL": "muse-ember-1.1",
+    // OpenAI and Meta want "max_completion_tokens"; many compatible providers want "max_tokens".
+    "TOKEN_PARAM": "max_completion_tokens",
+    "MAX_TOKENS": "1000",
+    // Muse Ember thinks at "max" unless told otherwise, and thinking counts against MAX_TOKENS.
+    // Leave empty for models that don't take reasoning_effort.
+    "REASONING_EFFORT": "minimal",
+    // Only the app signed with this key is answered. SHA-256 of your release certificate, from
+    // keytool -list -v -keystore release.keystore. Never the debug key: it's public in this repo.
+    "APP_PACKAGE": "com.walsoup.gemwallet",
+    "APP_CERT_SHA256": "0B:B2:EB:5D:75:CB:F1:B3:5A:30:3B:F3:10:D8:48:3E:AE:67:CA:15:80:1B:05:FF:1A:0B:CA:5B:2F:6E:5A:2D",
+    "DEVICE_DAILY": "15",
+    "GLOBAL_DAILY": "1000"
+  },
+  "durable_objects": { "bindings": [{ "name": "QUOTA", "class_name": "Quota" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Quota"] }]
+}

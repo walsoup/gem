@@ -1,1 +1,6 @@
-<resources/>
+<resources>
+  <color name="launcher_background">#88EBB7</color>
+  <color name="mark_ring">#8FEBBD</color>
+  <color name="mark_stone">#FF5C86</color>
+  <color name="window_background">#131713</color>
+</resources>
