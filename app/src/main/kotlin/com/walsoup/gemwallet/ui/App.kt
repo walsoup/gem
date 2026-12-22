@@ -5,11 +5,6 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.width
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -19,12 +14,13 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -39,19 +35,14 @@ import androidx.compose.material3.FloatingToolbarDefaults.floatingToolbarVertica
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.HorizontalSharedAxisNavigationTransitions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.WideNavigationRail
 import androidx.compose.material3.WideNavigationRailItem
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -69,6 +60,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -330,26 +322,18 @@ private fun AddFab(modifier: Modifier = Modifier, onClick: () -> Unit) = Floatin
     onClick, modifier, containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
 ) { Sym(R.drawable.ic_add, "Add an entry", size = 28.dp) }
 
-/** The current tab spells out its name; the rest are icons with tooltips. */
+/** Every tab is the same size whether it's selected or not, so choosing one moves nothing. */
 @Composable
 private fun TabItem(tab: Tab, selected: Boolean, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val container by animateColorAsState(if (selected) c.tertiary else Color.Transparent, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "tab")
     val content by animateColorAsState(if (selected) c.onTertiary else c.onSurfaceVariant, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "tab")
-    // One tween for every tab: what one pill gains the other loses, so the bar never changes width.
-    val open by animateFloatAsState(if (selected) 1f else 0f, tween(250), label = "tab")
-    val label = 76.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
-    TooltipBox(TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above), { PlainTooltip { Text(tab.label) } }, rememberTooltipState()) {
-        Row(
-            Modifier.height(48.dp).width(48.dp + label * open).clip(CircleShape).background(container).selectable(selected, role = Role.Tab, onClick = onClick)
-                .semantics { contentDescription = tab.label },
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
-        ) {
-            Sym(if (selected) tab.filled else tab.icon, null, tint = content)
-            if (open > 0f) Text(
-                tab.label, Modifier.padding(start = 8.dp).graphicsLayer { alpha = open }, color = content,
-                style = MaterialTheme.typography.labelLargeEmphasized, maxLines = 1, softWrap = false,
-            )
-        }
+    Column(
+        Modifier.size(width = 60.dp, height = 52.dp).clip(CircleShape).background(container).selectable(selected, role = Role.Tab, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = tab.label },
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        Sym(if (selected) tab.filled else tab.icon, null, tint = content)
+        Text(tab.label, Modifier.clearAndSetSemantics {}, color = content, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
     }
 }
